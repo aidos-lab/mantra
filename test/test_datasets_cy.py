@@ -1,12 +1,15 @@
 """Tests for the parquet-based CY dataset and its splits."""
 
+import os
 from collections import Counter
+from concurrent.futures.process import BrokenProcessPool
 
 import pytest
 import torch
 from torch_geometric.transforms import BaseTransform
 
 from mantra.datasets import CalabiYau, CalabiYauDataset
+from mantra.datasets.utils import map_pre_transform
 from mantra.transforms import SimplexRandomTransform
 
 
@@ -15,6 +18,15 @@ class _CountSimplices(BaseTransform):
         data.n_simplices = len(data.triangulation)
         data.coords = data.coords * 2
         return data
+
+
+def _die(data):
+    os._exit(1)
+
+
+def test_a_dead_pre_transform_worker_raises():
+    with pytest.raises(BrokenProcessPool):
+        map_pre_transform(_die, list(range(8)), num_workers=2)
 
 
 def _load(tmp_path, make_cy_parquet, cy_rows, **kwargs):

@@ -3,6 +3,7 @@ import os
 import pickle
 import random
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from typing import Callable, List, Optional, Tuple
 
 import numpy as np
@@ -80,21 +81,28 @@ def map_pre_transform(
     seeds = torch.randint(
         0, 2**32 - 1, (len(data_list),), generator=generator
     ).tolist()
-    jobs = (
-        (seed, pickle.dumps(data, protocol=pickle.HIGHEST_PROTOCOL))
-        for seed, data in zip(seeds, data_list)
-    )
-    with ctx.Pool(
-        num_workers, initializer=_init_worker, initargs=(pre_transform,)
-    ) as pool:
-        return [
-            pickle.loads(result)
-            for result in tqdm(
-                pool.imap(_apply_worker_transform, jobs, chunksize),
-                total=len(data_list),
-                desc="Pre-transforming",
-            )
-        ]
+    results = []
+    # Unlike `mp.Pool`, Poolexecutor raises instead of stalling.
+    with ProcessPoolExecutor(
+        num_workers,
+        mp_context=ctx,
+        initializer=_init_worker,
+        initargs=(pre_transform,),
+    ) as pool, tqdm(total=len(data_list), desc="Pre-transforming") as bar:
+        for start in range(0, len(data_list), 10_000):
+            jobs = [
+                (seed, pickle.dumps(data, protocol=pickle.HIGHEST_PROTOCOL))
+                for seed, data in zip(
+                    seeds[start : start + 10_000],
+                    data_list[start : start + 10_000],
+                )
+            ]
+            for result in pool.map(
+                _apply_worker_transform, jobs, chunksize=chunksize
+            ):
+                results.append(pickle.loads(result))
+                bar.update()
+    return results
 
 
 def _get_mantra_dataset_url(version: str, dimension: int) -> str:
