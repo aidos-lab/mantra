@@ -12,12 +12,6 @@ changes to this project. We adhere to [Semantic Versioning](https://semver.org/)
   order of the simplicial representations, with the triangles' vertex
   indices for gathering vertex embeddings.
 
-- `EulerCharacteristicTransform`: sublevel-set Euler characteristic
-  transform of a triangulation with vertex coordinates, over seeded
-  random directions and a threshold grid, optionally of the
-  `max_rank`-skeleton; `per_rank` keeps the face counts of every rank
-  apart instead of their alternating sum.
-
 - `CalabiYau` and `CalabiYauDataset` take `pre_transform_workers`:
   the `pre_transform` runs in a process pool when the cache is built
   (`None` uses every available CPU; the default `1` is serial). Results

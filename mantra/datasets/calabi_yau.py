@@ -80,7 +80,7 @@ class CalabiYau(InMemoryDataset):
         local_path : str
             Parquet file to read. It is read in place, not copied into
             `root`. The processed files live in a directory named after
-            the file and a fingerprint of its parquet footer, so files
+            the file and a fingerprint of its content, so files
             sharing a name coexist and a regenerated file is processed
             anew instead of being served from the old cache.
 
@@ -262,15 +262,13 @@ class CalabiYau(InMemoryDataset):
 
 
 def _parquet_fingerprint(path: str) -> str:
-    """Hex digest of the parquet footer.
+    """Hex digest of the parquet file.
 
-    The footer holds the schema, row counts, column chunk offsets and
-    column statistics, so it changes whenever the data does, while
-    hashing it costs a few kilobytes of reading instead of the file.
+    The whole file is read: the footer alone misses an edit that keeps
+    the sizes and the column statistics.
     """
+    digest = hashlib.blake2b(digest_size=6)
     with open(path, "rb") as f:
-        f.seek(-8, os.SEEK_END)
-        footer_length = int.from_bytes(f.read(4), "little")
-        f.seek(-8 - footer_length, os.SEEK_END)
-        footer = f.read(footer_length)
-    return hashlib.blake2b(footer, digest_size=6).hexdigest()
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
